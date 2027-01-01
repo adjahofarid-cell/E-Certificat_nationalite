@@ -1,9 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, ReponseAuth } from '@/lib/api';
-import { cheminSelonRole, enregistrerSession } from '@/lib/session';
+import { cheminSelonRole, enregistrerSession, lireUtilisateur } from '@/lib/session';
+import './connexion.css';
+
+type Onglet = 'login' | 'signup';
+
+function Coche() {
+    return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.5"
+             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="m5 12 5 5L20 7" />
+        </svg>
+    );
+}
 
 function ChampMotDePasse(props: {
     valeur: string;
@@ -13,7 +26,7 @@ function ChampMotDePasse(props: {
 }) {
     const [visible, setVisible] = useState(false);
     return (
-        <div className="pw-wrap">
+        <div className="lg-pw">
             <input
                 type={visible ? 'text' : 'password'}
                 value={props.valeur}
@@ -23,12 +36,12 @@ function ChampMotDePasse(props: {
             />
             <button
                 type="button"
-                className="pw-toggle"
+                className="lg-eye"
                 onClick={() => setVisible((v) => !v)}
                 aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
             >
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"
-                     fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                     fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     {visible ? (
                         <>
                             <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49" />
@@ -50,7 +63,7 @@ function ChampMotDePasse(props: {
 
 export default function Connexion() {
     const router = useRouter();
-    const [onglet, setOnglet] = useState<'login' | 'signup'>('login');
+    const [onglet, setOnglet] = useState<Onglet>('login');
     const [erreurServeur, setErreurServeur] = useState('');
     const [chargement, setChargement] = useState(false);
 
@@ -63,9 +76,20 @@ export default function Connexion() {
     const [s, setS] = useState({ prenom: '', nom: '', email: '', telephone: '', mdp: '', mdp2: '' });
     const [sErreurs, setSErreurs] = useState({ nom: false, email: false, mdp: false });
 
-    function changerOnglet(o: 'login' | 'signup') {
+    useEffect(() => {
+        // Déjà connecté : inutile d'afficher le formulaire.
+        const u = lireUtilisateur();
+        if (u) {
+            router.replace(cheminSelonRole(u.role));
+            return;
+        }
+        if (window.location.hash === '#inscription') setOnglet('signup');
+    }, [router]);
+
+    function changerOnglet(o: Onglet) {
         setOnglet(o);
         setErreurServeur('');
+        window.history.replaceState(null, '', o === 'signup' ? '#inscription' : window.location.pathname);
     }
 
     async function terminer(chemin: string, corps: object) {
@@ -108,92 +132,123 @@ export default function Connexion() {
         });
     }
 
+    const connexion = onglet === 'login';
+
     return (
-        <div className="auth-wrap">
-            <div className="auth-card">
-                <div className="brand-center">
-                    <div className="brand-mark-lg" />
-                    <div className="brand-name">E-Admin</div>
+        <div className="login">
+            <aside className="lg-side">
+                <Link className="lg-brand" href="/">
+                    <span className="brand-mark"></span>
+                    <span className="lg-brand-name">E-Admin</span>
+                </Link>
+
+                <div className="lg-pitch">
+                    <h2>Vos démarches, en ligne et suivies de bout en bout.</h2>
+                    <p>Déposez votre demande de certificat de nationalité depuis chez vous et suivez son avancement à chaque étape.</p>
+                    <ul className="lg-points">
+                        <li><span className="ck"><Coche /></span>Dossier et pièces envoyés en ligne</li>
+                        <li><span className="ck"><Coche /></span>Suivi de l’état de la demande</li>
+                        <li><span className="ck"><Coche /></span>Certificat vérifiable par QR Code</li>
+                 x   </ul>
                 </div>
 
-                <div className="tabs">
-                    <button type="button" className={`tab ${onglet === 'login' ? 'active' : ''}`} onClick={() => changerOnglet('login')}>
-                        Se connecter
-                    </button>
-                    <button type="button" className={`tab ${onglet === 'signup' ? 'active' : ''}`} onClick={() => changerOnglet('signup')}>
-                        Créer un compte
-                    </button>
-                </div>
+                <div className="lg-foot"></div>
+            </aside>
 
-                {erreurServeur && <div className="form-error">{erreurServeur}</div>}
+            <main className="lg-main">
+                <div className="lg-box">
+                    <Link className="lg-back" href="/">← Retour à l’accueil</Link>
 
-                {onglet === 'login' ? (
-                    <form onSubmit={envoyerConnexion} noValidate>
-                        <label className="field">
-                            <span>Adresse email</span>
-                            <input type="email" value={lEmail} onChange={(e) => setLEmail(e.target.value)}
-                                   placeholder="vous@exemple.com" autoComplete="email" />
-                        </label>
-                        {lErreurs.email && <div className="field-error">Merci de renseigner votre email.</div>}
+                    <div className="lg-card">
+                        <h1>{connexion ? 'Bon retour' : 'Créer votre compte'}</h1>
+                        <p className="lg-sub">
+                            {connexion
+                                ? 'Connectez-vous pour accéder à votre espace.'
+                                : 'Quelques informations suffisent pour déposer votre demande.'}
+                        </p>
 
-                        <label className="field">
-                            <span>Mot de passe</span>
-                            <ChampMotDePasse valeur={lMdp} onChange={setLMdp} placeholder="••••••••" autoComplete="current-password" />
-                        </label>
-                        {lErreurs.mdp && <div className="field-error">Merci de renseigner votre mot de passe.</div>}
-
-                        <button type="submit" className="btn primary" disabled={chargement}>
-                            {chargement ? 'Connexion...' : 'Se connecter'}
-                        </button>
-                    </form>
-                ) : (
-                    <form onSubmit={envoyerInscription} noValidate>
-                        <div className="two-col">
-                            <label className="field">
-                                <span>Prénom</span>
-                                <input type="text" value={s.prenom} onChange={(e) => setS({ ...s, prenom: e.target.value })} />
-                            </label>
-                            <label className="field">
-                                <span>Nom</span>
-                                <input type="text" value={s.nom} onChange={(e) => setS({ ...s, nom: e.target.value })} />
-                            </label>
+                        <div className="lg-tabs" role="tablist">
+                            <button type="button" role="tab" aria-selected={connexion} className={`lg-tab ${connexion ? 'active' : ''}`} onClick={() => changerOnglet('login')}>
+                                Se connecter
+                            </button>
+                            <button type="button" role="tab" aria-selected={!connexion} className={`lg-tab ${!connexion ? 'active' : ''}`} onClick={() => changerOnglet('signup')}>
+                                Créer un compte
+                            </button>
                         </div>
-                        {sErreurs.nom && <div className="field-error">Merci de renseigner votre nom et prénom.</div>}
 
-                        <label className="field">
-                            <span>Adresse email</span>
-                            <input type="email" value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })}
-                                   placeholder="vous@exemple.com" autoComplete="email" />
-                        </label>
-                        {sErreurs.email && <div className="field-error">Merci de renseigner un email valide.</div>}
+                        {erreurServeur && <div className="lg-alert" role="alert">{erreurServeur}</div>}
 
-                        <label className="field">
-                            <span>Téléphone (facultatif)</span>
-                            <input type="tel" value={s.telephone} onChange={(e) => setS({ ...s, telephone: e.target.value })}
-                                   placeholder="+241 ..." />
-                        </label>
+                        {connexion ? (
+                            <form onSubmit={envoyerConnexion} noValidate>
+                                <label className="lg-field">
+                                    <span>Adresse e-mail</span>
+                                    <input type="email" value={lEmail} onChange={(e) => setLEmail(e.target.value)}
+                                           placeholder="vous@exemple.com" autoComplete="email" />
+                                </label>
+                                {lErreurs.email && <div className="lg-err">Merci de renseigner votre e-mail.</div>}
 
-                        <label className="field">
-                            <span>Mot de passe</span>
-                            <ChampMotDePasse valeur={s.mdp} onChange={(v) => setS({ ...s, mdp: v })}
-                                             placeholder="8 caractères minimum" autoComplete="new-password" />
-                        </label>
+                                <label className="lg-field">
+                                    <span>Mot de passe</span>
+                                    <ChampMotDePasse valeur={lMdp} onChange={setLMdp} placeholder="••••••••" autoComplete="current-password" />
+                                </label>
+                                {lErreurs.mdp && <div className="lg-err">Merci de renseigner votre mot de passe.</div>}
 
-                        <label className="field">
-                            <span>Confirmer le mot de passe</span>
-                            <ChampMotDePasse valeur={s.mdp2} onChange={(v) => setS({ ...s, mdp2: v })}
-                                             placeholder="••••••••" autoComplete="new-password" />
-                        </label>
-                        {sErreurs.mdp && (
-                            <div className="field-error">Les mots de passe doivent correspondre (8 caractères minimum).</div>
+                                <button type="submit" className="lg-btn" disabled={chargement}>
+                                    {chargement ? 'Connexion…' : 'Se connecter'}
+                                </button>
+                            </form>
+                        ) : (
+                            <form onSubmit={envoyerInscription} noValidate>
+                                <div className="lg-row">
+                                    <label className="lg-field">
+                                        <span>Prénom</span>
+                                        <input type="text" value={s.prenom} onChange={(e) => setS({ ...s, prenom: e.target.value })} autoComplete="given-name" />
+                                    </label>
+                                    <label className="lg-field">
+                                        <span>Nom</span>
+                                        <input type="text" value={s.nom} onChange={(e) => setS({ ...s, nom: e.target.value })} autoComplete="family-name" />
+                                    </label>
+                                </div>
+                                {sErreurs.nom && <div className="lg-err">Merci de renseigner votre nom et prénom.</div>}
+
+                                <label className="lg-field">
+                                    <span>Adresse e-mail</span>
+                                    <input type="email" value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })}
+                                           placeholder="vous@exemple.com" autoComplete="email" />
+                                </label>
+                                {sErreurs.email && <div className="lg-err">Merci de renseigner un e-mail valide.</div>}
+
+                                <label className="lg-field">
+                                    <span>Téléphone (facultatif)</span>
+                                    <input type="tel" value={s.telephone} onChange={(e) => setS({ ...s, telephone: e.target.value })}
+                                           placeholder="+241 …" autoComplete="tel" />
+                                </label>
+
+                                <label className="lg-field">
+                                    <span>Mot de passe</span>
+                                    <ChampMotDePasse valeur={s.mdp} onChange={(v) => setS({ ...s, mdp: v })}
+                                                     placeholder="8 caractères minimum" autoComplete="new-password" />
+                                </label>
+
+                                <label className="lg-field">
+                                    <span>Confirmer le mot de passe</span>
+                                    <ChampMotDePasse valeur={s.mdp2} onChange={(v) => setS({ ...s, mdp2: v })}
+                                                     placeholder="••••••••" autoComplete="new-password" />
+                                </label>
+                                {sErreurs.mdp && <div className="lg-err">Les mots de passe doivent correspondre (8 caractères minimum).</div>}
+
+                                <button type="submit" className="lg-btn" disabled={chargement}>
+                                    {chargement ? 'Création…' : 'Créer mon compte'}
+                                </button>
+                            </form>
                         )}
 
-                        <button type="submit" className="btn primary" style={{ marginTop: 4 }} disabled={chargement}>
-                            {chargement ? 'Création...' : 'Créer mon compte'}
-                        </button>
-                    </form>
-                )}
-            </div>
+                        <p className="lg-note">
+                            Vous êtes agent ou administrateur ? Utilisez les identifiants fournis par l’administration.
+                        </p>
+                    </div>
+                </div>
+            </main>
         </div>
     );
 }

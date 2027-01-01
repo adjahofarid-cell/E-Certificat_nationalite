@@ -1,17 +1,25 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Utilisateur } from '@/lib/api';
+import { api, Utilisateur } from '@/lib/api';
 import { cheminSelonRole, lireUtilisateur } from '@/lib/session';
 import './accueil.css';
 
+function Coche({ taille = 16, couleur = '#1f9d6b', epaisseur = 2.6 }: { taille?: number; couleur?: string; epaisseur?: number }) {
+  return (
+      <svg width={taille} height={taille} viewBox="0 0 24 24" fill="none" stroke={couleur}
+           strokeWidth={epaisseur} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m5 12 5 5L20 7" />
+      </svg>
+  );
+}
+
 function Icone({ children }: { children: React.ReactNode }) {
   return (
-      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-           fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         {children}
       </svg>
   );
@@ -19,74 +27,52 @@ function Icone({ children }: { children: React.ReactNode }) {
 
 const ETAPES = [
   {
-    titre: 'Création du compte',
-    texte: 'Inscrivez-vous avec votre adresse e-mail. Vous pouvez ensuite consulter et modifier votre profil.',
-    icone: (<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" /></>),
+    titre: 'Créer un compte',
+    texte: 'Inscrivez-vous avec votre adresse e-mail.',
+    icone: (<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6M22 11h-6" /></>),
   },
   {
-    titre: 'Dépôt du dossier',
-    texte: 'Remplissez le formulaire et joignez les pièces : pièce d’identité, acte de naissance, justificatif de domicile et photo d’identité (PDF, JPG ou PNG, 5 Mo maximum).',
+    titre: 'Déposer le dossier',
+    texte: 'Remplissez le formulaire et joignez vos pièces.',
     icone: (<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />),
   },
   {
-    titre: 'Paiement des frais',
-    texte: 'Réglez les frais de dossier (10 000 XAF) par Mobile Money ou carte VISA. Dans cette version de démonstration, le paiements est simulé : aucune transaction réelle n’est effectuée.',
-    icone: (<><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17" /><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9" /><path d="m2 16 6 6" /><circle cx="16" cy="9" r="2.9" /><circle cx="6" cy="5" r="3" /></>),
+    titre: 'Payer les frais',
+    texte: 'Mobile Money ou carte VISA, en mode simulé.',
+    icone: (<><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M2 10h20" /></>),
   },
   {
     titre: 'Examen par un agent',
-    texte: 'Un agent prend en charge votre dossier, contrôle les pièces, puis le valide ou le rejette avec un motif. Vous suivez le statut dans votre espace.',
-    icone: (<><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /><circle cx="12" cy="12" r="3" /></>),
+    texte: 'Un agent contrôle les pièces et valide.',
+    icone: (<><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></>),
   },
   {
-    titre: 'Téléchargement du certificat',
-    texte: 'Une fois le certificat signé par l’autorité compétente et enregistré, vous le téléchargez depuis votre espace.',
-    icone: (<><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /></>),
+    titre: 'Télécharger',
+    texte: 'Récupérez votre certificat signé.',
+    icone: (<><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.7.7l3.6 3.6A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5M12 18v-6m-3 3 3 3 3-3" /></>),
   },
 ];
 
-const STATS = [
-  { nombre: '10 000 XAF', libelle: 'frais de dossier (paiements simulé)' },
-  { nombre: '4 pièces', libelle: 'obligatoires pour le dossier' },
-  { nombre: '5 Mo', libelle: 'maximum par fichier (PDF, JPG, PNG)' },
-  { nombre: 'QR Code', libelle: 'pour vérifier un certificat' },
-];
-
-const FAQ = [
-  {
-    q: 'Qui peut faire une demande ?',
-    r: 'Toute personne en possession d’une pièce d’identité en cours de validité (CNI ou passeport) peut créer un compte et déposer une demande.',
-  },
-  {
-    q: 'Combien coûte le certificat ?',
-    r: 'Les frais de dossier sont fixés à 10 000 XAF. Dans cette version de démonstration, le paiements est simulé : aucune transaction réelle n’est effectuée et aucune donnée bancaire n’est saisie.',
-  },
-  {
-    q: 'Combien de temps dure le traitement ?',
-    r: 'Il dépend de l’examen de votre dossier par un agent. Vous suivez le statut de votre demande en permanence depuis votre espace.',
-  },
-  {
-    q: 'Puis-je déposer plusieurs demandes ?',
-    r: 'Une seule demande peut être active à la fois. Vous pouvez en créer une nouvelle lorsque la précédente est rejetée, annulée, expirée ou terminée.',
-  },
-  {
-    q: 'Que se passe-t-il si ma demande est rejetée ?',
-    r: 'L’agent indique un motif, que vous consultez dans votre espace. Vous pouvez ensuite déposer une nouvelle demande.',
-  },
-  {
-    q: 'Comment vérifier l’authenticité d’un certificat ?',
-    r: 'Scannez le QR Code du document ou saisissez son identifiant public dans la section « Vérifier un document ». La vérification est technique et ne garantit pas à elle seule la valeur juridique du document.',
-  },
+const SUIVI: { label: string; etat: 'ok' | 'now' | '' }[] = [
+  { label: 'Demande déposée', etat: 'ok' },
+  { label: 'Paiement confirmé', etat: 'ok' },
+  { label: 'Examen par un agent', etat: 'now' },
+  { label: 'Signature du certificat', etat: '' },
+  { label: 'Certificat disponible', etat: '' },
 ];
 
 export default function Accueil() {
   const router = useRouter();
   const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
+  const [frais, setFrais] = useState('10 000 XAF');
   const [faqOuverte, setFaqOuverte] = useState<number | null>(null);
   const [idPublic, setIdPublic] = useState('');
 
   useEffect(() => {
     setUtilisateur(lireUtilisateur());
+    api<{ montant: number; devise: string }>('/parametres/frais')
+        .then((f) => setFrais(`${f.montant.toLocaleString('fr-FR')} ${f.devise}`))
+        .catch(() => {});
   }, []);
 
   const lienEspace = utilisateur ? cheminSelonRole(utilisateur.role) : '/connexion';
@@ -98,168 +84,173 @@ export default function Accueil() {
     if (id) router.push(`/verification/${encodeURIComponent(id)}`);
   }
 
+  const faq = [
+    { q: 'Qui peut faire une demande ?', r: 'Toute personne en possession d’une pièce d’identité en cours de validité (CNI ou passeport) peut créer un compte et déposer une demande.' },
+    { q: 'Combien coûte le certificat ?', r: `Les frais de dossier sont de ${frais}. Dans cette version de démonstration, le paiement est simulé : aucune transaction réelle n’est effectuée et aucune donnée bancaire n’est saisie.` },
+    { q: 'Combien de temps dure le traitement ?', r: 'Il dépend de l’examen de votre dossier par un agent. Vous suivez le statut de votre demande en permanence depuis votre espace.' },
+    { q: 'Puis-je déposer plusieurs demandes ?', r: 'Une seule demande peut être active à la fois. Vous pouvez en créer une nouvelle lorsque la précédente est rejetée, annulée, expirée ou terminée.' },
+    { q: 'Que se passe-t-il si ma demande est rejetée ?', r: 'L’agent indique un motif, que vous consultez dans votre espace. Vous pouvez ensuite déposer une nouvelle demande.' },
+    { q: 'Comment vérifier un certificat ?', r: 'Saisissez son identifiant public dans la section « Vérifier un document », ou scannez son QR Code. La vérification est technique et ne garantit pas à elle seule la valeur juridique du document.' },
+  ];
+
   return (
-      <>
-        <nav className="nav">
-          <Link className="brand" href="/">
-            <span className="brand-mark"></span>
-            <span className="brand-name">E-Admin</span>
-          </Link>
-          <div className="nav-links">
-            <a href="#comment-ca-marche">Comment ça marche</a>
-            <a href="#verification">Vérifier un document</a>
-            <a href="#services">Services</a>
-            {utilisateur ? (
-                <Link className="btn btn-primary" href={lienEspace}>Mon espace</Link>
-            ) : (
-                <>
-                  <Link className="btn btn-outline" href="/connexion">Se connecter</Link>
-                  <Link className="btn btn-primary" href="/connexion#inscription">Créer un compte</Link>
-                </>
-            )}
-          </div>
-        </nav>
-
-        <section className="hero">
-          <div className="decor one"></div>
-          <div className="decor two"></div>
-          <div className="hero-content">
-            <h1>Vos démarches administratives,<br />simplifiées et entièrement en ligne</h1>
-            <p>
-              Demandez votre certificat de nationalité, suivez votre dossier en temps réel et
-              téléchargez votre certificat signé sans vous déplacer au guichet.
-            </p>
-            <div className="hero-actions">
-              <Link className="btn btn-primary" href={lienDemande}>Commencer une demande</Link>
-              <a className="btn secondary" href="#comment-ca-marche">Voir le parcours</a>
+      <div className="home">
+        <div className="wrap">
+          <header className="nav">
+            <Link className="brand" href="/">
+              <span className="brand-mark"></span>
+              <span className="brand-name">E-Admin</span>
+            </Link>
+            <div className="links">
+              <a href="#etapes">Comment ça marche</a>
+              <a href="#verifier">Vérifier un document</a>
+              {utilisateur ? (
+                  <Link className="btn pri sm" href={lienEspace}>Mon espace</Link>
+              ) : (
+                  <>
+                    <Link className="btn out sm" href="/connexion">Se connecter</Link>
+                    <Link className="btn pri sm" href="/connexion#inscription">Créer un compte</Link>
+                  </>
+              )}
             </div>
-          </div>
-        </section>
+          </header>
 
-        <div className="stats">
-          {STATS.map((s) => (
-              <div className="stat" key={s.nombre}>
-                <div className="stat-number">{s.nombre}</div>
-                <div className="stat-label">{s.libelle}</div>
+          <section className="hero">
+            <div>
+              <span className="chip"><i></i>Service disponible en ligne</span>
+              <h1>Votre certificat de nationalité, <span className="hl">sans file d’attente.</span></h1>
+              <p className="lead">
+                Déposez votre dossier depuis chez vous, suivez son avancement en temps réel et
+                téléchargez votre certificat signé.
+              </p>
+              <div className="cta">
+                <Link className="btn pri" href={lienDemande}>Commencer ma demande</Link>
+                <a className="btn out" href="#verifier">Vérifier un document</a>
               </div>
-          ))}
-        </div>
+              <div className="pts">
+                <span><Coche />Suivi en temps réel</span>
+                <span><Coche />Vérification par QR Code</span>
+                <span><Coche />Sans déplacement</span>
+              </div>
+            </div>
 
-        <section id="comment-ca-marche" className="section">
-          <div className="section-heading">
-            <div className="eyebrow">Comment ça marche</div>
-            <h2>5 étapes, de chez vous</h2>
-            <p>Le parcours est guidé étape par étape. Vous gardez la main sur votre brouillon tant que vous n’avez pas soumis votre dossier.</p>
+            <div className="vis" aria-hidden="true">
+              <div className="blob"></div>
+              <div className="panel suivi">
+                <div className="svh">
+                  <div><div className="lab">Dossier</div><div className="mono">CN-2026-000123</div></div>
+                  <span className="tag am">En traitement</span>
+                </div>
+                <ul className="sv">
+                  {SUIVI.map((s) => (
+                      <li key={s.label} className={s.etat}>
+                        <b>
+                          {s.etat === 'ok' && <Coche taille={12} couleur="#fff" epaisseur={4} />}
+                          {s.etat === 'now' && <i></i>}
+                        </b>
+                        {s.label}
+                      </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="panel cert">
+                <div className="ct">CERTIFICAT DE NATIONALITÉ</div>
+                <div className="bar" style={{ width: '90%' }}></div>
+                <div className="bar" style={{ width: '70%' }}></div>
+                <div className="bar" style={{ width: '80%' }}></div>
+                <div className="cq">
+                  <svg width="64" height="64" viewBox="0 0 8 8" shapeRendering="crispEdges">
+                    <rect width="8" height="8" fill="#fff" />
+                    <path d="M0 0h3v3H0zM5 0h3v3H5zM0 5h3v3H0z" fill="#0B1F44" />
+                    <path d="M1 1h1v1H1zM6 1h1v1H6zM1 6h1v1H1z" fill="#fff" />
+                    <path d="M4 0h1v1H4zM4 2h1v2H4zM5 4h1v1H5zM7 4h1v2H7zM5 6h2v1H5zM4 5h1v3H4z" fill="#0B1F44" />
+                  </svg>
+                  <span className="tag gr">Document valide</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div className="facts">
+            <div className="fact"><b>{frais}</b><span>Frais de dossier, paiement simulé</span></div>
+            <div className="fact"><b>4 pièces</b><span>Identité, naissance, domicile, photo</span></div>
+            <div className="fact"><b>5 Mo</b><span>Maximum par fichier : PDF, JPG ou PNG</span></div>
           </div>
-          <div className="steps-container">
-            <div className="steps">
+
+          <section className="sec" id="etapes">
+            <div className="head">
+              <div className="eyebrow">Comment ça marche</div>
+              <h2>De la demande au certificat, en cinq étapes</h2>
+            </div>
+            <div className="grid5">
               {ETAPES.map((e, i) => (
                   <div className="step" key={e.titre}>
-                    {i < ETAPES.length - 1 && <div className="step-line"></div>}
-                    <div className="step-icon"><Icone>{e.icone}</Icone></div>
-                    <div className="step-content">
-                      <div className="step-title">
-                        <span className="step-number">{String(i + 1).padStart(2, '0')}</span>
-                        <span className="step-label">{e.titre}</span>
-                      </div>
-                      <p className="step-desc">{e.texte}</p>
-                    </div>
+                    <div className="ico"><Icone>{e.icone}</Icone></div>
+                    <div className="num">{String(i + 1).padStart(2, '0')}</div>
+                    <h3>{e.titre}</h3>
+                    <p>{e.texte}</p>
                   </div>
               ))}
             </div>
-            <Image
-                src="/images/pexels-dennisshotit-10847164.jpg"
-                width={556}
-                height={371}
-                alt="Un homme devant un ordinateur"
-                className="steps-image"
-            />
-          </div>
-        </section>
+          </section>
 
-        <section id="verification" className="verify">
-          <div className="section-heading" style={{ marginBottom: 0 }}>
-            <div className="eyebrow">Vérification publique</div>
-            <h2>Vérifier un document</h2>
-            <p>Saisissez l’identifiant public imprimé sur le certificat, ou scannez son QR Code. Aucun compte n’est nécessaire.</p>
-          </div>
-          <form className="verify-form" onSubmit={verifier}>
-            <input
-                value={idPublic}
-                onChange={(e) => setIdPublic(e.target.value)}
-                placeholder="Identifiant public du document"
-                aria-label="Identifiant public du document"
-            />
-            <button type="submit" className="btn btn-primary">Vérifier</button>
-          </form>
-          <p className="verify-note">
-            La vérification est technique et ne garantit pas à elle seule la valeur juridique du document.
-          </p>
-        </section>
-
-        <section id="services" className="services">
-          <div className="section-inner">
-            <div className="section-heading" style={{ marginBottom: 32 }}>
-              <div className="eyebrow">Services disponibles</div>
-              <h2>Catalogue des démarches</h2>
-            </div>
-            <div className="services-grid">
-              <div className="service">
-                <span className="service-name">Certificat de nationalité</span>
-                <span className="badge green">Disponible</span>
+          <section className="band" id="verifier">
+            <div className="bandin">
+              <div>
+                <div className="eyebrow">Vérification publique</div>
+                <h2>Un certificat vous est présenté ? Vérifiez-le.</h2>
+                <p>
+                  Saisissez l’identifiant public imprimé sur le document, ou scannez son QR Code.
+                  Aucun compte n’est nécessaire.
+                </p>
               </div>
-              <div className="service">
-                <span className="service-name">Vérification d’un certificat</span>
-                <span className="badge green">Disponible</span>
-              </div>
+              <form className="vf" onSubmit={verifier}>
+                <label htmlFor="idpub">Identifiant public du document</label>
+                <input
+                    id="idpub"
+                    type="text"
+                    value={idPublic}
+                    onChange={(e) => setIdPublic(e.target.value)}
+                    placeholder="ex. k7Hq2mXv9RtP"
+                />
+                <button type="submit" className="btn pri">Vérifier</button>
+                <small>La vérification est technique et ne garantit pas à elle seule la valeur juridique du document.</small>
+              </form>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <section className="faq">
-          <div className="section-heading" style={{ marginBottom: 32 }}>
-            <div className="eyebrow">FAQ</div>
-            <h2>Questions fréquentes</h2>
-          </div>
-          <div className="faq-list">
-            {FAQ.map((item, i) => {
+          <section className="faq">
+            <div className="head">
+              <div className="eyebrow">FAQ</div>
+              <h2>Questions fréquentes</h2>
+            </div>
+            {faq.map((item, i) => {
               const ouverte = faqOuverte === i;
               return (
                   <div className="faq-item" key={item.q}>
-                    <button
-                        className="faq-question"
-                        type="button"
-                        aria-expanded={ouverte}
-                        onClick={() => setFaqOuverte(ouverte ? null : i)}
-                    >
+                    <button type="button" className="faq-q" aria-expanded={ouverte} onClick={() => setFaqOuverte(ouverte ? null : i)}>
                       <span>{item.q}</span>
                       <span className="faq-plus">{ouverte ? '−' : '+'}</span>
                     </button>
-                    {ouverte && <p className="faq-answer">{item.r}</p>}
+                    {ouverte && <p className="faq-a">{item.r}</p>}
                   </div>
               );
             })}
-          </div>
-        </section>
+          </section>
 
-        <section className="cta">
-          <h2>Prêt à commencer votre démarche ?</h2>
-          <p>Créez votre compte et déposez votre demande de certificat de nationalité en ligne.</p>
-          <Link className="btn btn-primary" href={lienDemande}>Créer mon espace personnel</Link>
-        </section>
-
-        <footer>
-          <div className="footer-brand">
-            <span className="footer-mark"></span>
-            <span className="footer-name">E-Admin</span>
-          </div>
-          <div className="footer-links">
-            <a href="#">Mentions légales</a>
-            <a href="#">Accessibilité</a>
-            <a href="#">Contact</a>
-            <Link href="/connexion">Espace agent</Link>
-          </div>
-        </footer>
-      </>
+          <footer className="foot">
+            <Link className="brand" href="/">
+              <span className="brand-mark"></span>
+              <span className="brand-name">E-Admin</span>
+            </Link>
+            <nav>
+              <a href="#">Mentions légales</a>
+              <a href="#">Accessibilité</a>
+              <a href="#">Contact</a>
+              <Link href="/connexion">Espace agent</Link>
+            </nav>
+          </footer>
+        </div>
+      </div>
   );
 }

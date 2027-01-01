@@ -1,0 +1,7 @@
+.brand-mark,
+.footer-mark,
+.verif-mark {
+    background: url('/logo-mark.svg') center / contain no-repeat;
+    border-radius: 0;
+}
+.brand-name { font-family: var(--font-titre), sans-serif; font-weight: 800; letter-spacing: -0.02em; }

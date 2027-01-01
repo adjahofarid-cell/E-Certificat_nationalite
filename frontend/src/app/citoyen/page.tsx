@@ -1,13 +1,13 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import Link from 'next/link'
 import { useRouter } from 'next/navigation';
 import { api, enregistrerFichier, ErreurApi, telecharger, Utilisateur } from '@/lib/api';
 import { cheminSelonRole, deconnecter, lireUtilisateur } from '@/lib/session';
 import {
     CHAMPS, Demande, ETAPES_RAIL, FORMULAIRE_VIDE, Formulaire, INDEX_RAIL,
-    MONTANT_AFFICHE, ModePaiement, PIECES, PaiementVue, StatutDemande, TypePiece,
+    ModePaiement, PIECES, PaiementVue, StatutDemande, TypePiece,
     etapesSuivi, exemple, verifierDossier, verifierFichier, versFormulaire,
 } from '@/lib/demande';
 import './citoyen.css';
@@ -127,7 +127,7 @@ function VueFormulaire(props: {
     );
 }
 
-function VuePaiement({ demande, onPayer }: { demande: Demande; onPayer: () => void }) {
+function VuePaiement({ demande, montant, onPayer }: { demande: Demande; montant: string; onPayer: () => void }) {
     return (
         <div className="card">
             <span className="badge attente">En attente de paiement</span>
@@ -137,7 +137,7 @@ function VuePaiement({ demande, onPayer }: { demande: Demande; onPayer: () => vo
                 <span className="mono">{demande.numeroDossier}</span>
             </div>
             <p className="desc">
-                Votre dossier est désormais figé. Réglez les frais de dossier ({MONTANT_AFFICHE}) pour qu’il
+                Votre dossier est désormais figé. Réglez les frais de dossier ({montant}) pour qu’il
                 soit transmis à un agent. Le paiement est simulé : aucune transaction réelle n’est effectuée.
             </p>
             {demande.paiements.length > 0 && (
@@ -205,21 +205,33 @@ function VueTerminee({ demande, onNouvelle }: { demande: Demande; onNouvelle: ()
 
 function VueCertificat(props: { demande: Demande; onTelecharger: () => void; onNouvelle: () => void }) {
     const doc = props.demande.document;
+    const revoque = doc?.statut === 'REVOQUE';
     return (
         <div className="card">
-            <span className="badge validee">Certificat disponible</span>
-            <h1 className="title">Votre certificat est prêt</h1>
+            <span className={`badge ${revoque ? 'rejetee' : 'validee'}`}>{revoque ? 'Certificat révoqué' : 'Certificat disponible'}</span>
+            <h1 className="title">{revoque ? 'Votre certificat a été révoqué' : 'Votre certificat est prêt'}</h1>
             <div className="ref-box">
                 <span>Numéro de dossier</span>
                 <span className="mono">{props.demande.numeroDossier}</span>
             </div>
-            <p className="desc">
-                Le certificat signé par l’autorité compétente a été enregistré. Seul ce document signé est
-                téléchargeable.
-            </p>
-            <button type="button" className="btn primary block" onClick={props.onTelecharger}>
-                Télécharger mon certificat (PDF)
-            </button>
+            {revoque ? (
+                <>
+                    <div className="motif-box">
+                        Ce certificat n’est plus valide. Pour en obtenir un nouveau, déposez une nouvelle demande.
+                    </div>
+                    <button type="button" className="btn primary block" onClick={props.onNouvelle}>Déposer une nouvelle demande</button>
+                </>
+            ) : (
+                <>
+                    <p className="desc">
+                        Le certificat signé par l’autorité compétente a été enregistré. Seul ce document signé est
+                        téléchargeable.
+                    </p>
+                    <button type="button" className="btn primary block" onClick={props.onTelecharger}>
+                        Télécharger mon certificat (PDF)
+                    </button>
+                </>
+            )}
             {doc && (
                 <dl className="infos">
                     <dt>Identifiant public (imprimé sur le document et dans le QR Code)</dt>
@@ -241,15 +253,15 @@ function VueCertificat(props: { demande: Demande; onTelecharger: () => void; onN
                 Toute personne peut vérifier ce certificat sans compte. La vérification est technique et ne
                 garantit pas à elle seule la valeur juridique du document.
             </p>
-            <button type="button" className="lien" onClick={props.onNouvelle}>Faire une nouvelle demande</button>
+            {!revoque && <button type="button" className="lien" onClick={props.onNouvelle}>Faire une nouvelle demande</button>}
         </div>
     );
 }
-
 function ModalePaiement(props: {
     paiements: PaiementVue[];
     onPayer: (mode: ModePaiement, issue: 'SUCCES' | 'ECHEC', cle: string) => Promise<string | null>;
     onFermer: () => void;
+    montant: string;
 }) {
     const [mode, setMode] = useState<ModePaiement>('MOBILE_MONEY');
     const [cle, setCle] = useState(() => crypto.randomUUID());
@@ -277,8 +289,7 @@ function ModalePaiement(props: {
                 <h2>Payer les frais de dossier</h2>
                 <div className="ref-box">
                     <span>Montant</span>
-                    <strong>{MONTANT_AFFICHE}</strong>
-                </div>
+                    <strong>{props.montant}</strong>                </div>
                 <p className="desc">
                     Paiement simulé : aucune transaction réelle n’est effectuée et aucune donnée bancaire
                     n’est saisie ni conservée.
@@ -319,6 +330,8 @@ export default function EspaceCitoyen() {
     const [erreurs, setErreurs] = useState<string[]>([]);
     const [paiementOuvert, setPaiementOuvert] = useState(false);
     const [toast, setToast] = useState('');
+    const [frais, setFrais] = useState<{ montant: number; devise: string } | null>(null);
+
 
     useEffect(() => {
         const u = lireUtilisateur();
@@ -343,6 +356,13 @@ export default function EspaceCitoyen() {
         setToast(message);
         setTimeout(() => setToast(''), 2600);
     }
+
+    function chargerFrais() {
+        api<{ montant: number; devise: string }>('/parametres/frais').then(setFrais).catch(() => {});
+    }
+    useEffect(() => { chargerFrais(); }, []);
+
+    const montantAffiche = frais ? `${frais.montant.toLocaleString('fr-FR')} ${frais.devise}` : '…';
 
     function messagesDe(err: unknown): string[] {
         return err instanceof ErreurApi ? err.messages : ['Une erreur est survenue. Réessayez.'];
@@ -421,10 +441,11 @@ export default function EspaceCitoyen() {
     // Ce changement de statut n'est pas enregistré : un rechargement le fait disparaître.
     // Retourne un message d'erreur, ou null si le serveur a bien enregistré la tentative.
     async function payer(mode: ModePaiement, issue: 'SUCCES' | 'ECHEC', cleIdempotence: string): Promise<string | null> {
+        if (!frais) return 'Montant des frais indisponible. Actualisez la page.';
         try {
             const d = await api<Demande>('/paiements', {
                 method: 'POST',
-                body: JSON.stringify({ mode, issue, cleIdempotence }),
+                body: JSON.stringify({ mode, issue, cleIdempotence, montant: frais.montant }),
             });
             setDemande(d);
             if (d.statut === 'EN_TRAITEMENT') {
@@ -433,10 +454,10 @@ export default function EspaceCitoyen() {
             }
             return null;
         } catch (err) {
+            chargerFrais(); // le montant a peut-être changé : on affiche le nouveau
             return messagesDe(err).join(' ');
         }
     }
-
     function nouvelle() {
         setDemande(null);
         setFormulaire(FORMULAIRE_VIDE);
@@ -488,7 +509,10 @@ export default function EspaceCitoyen() {
                     </button>
                 </div>
             </header>
-
+            <div className="salut">
+                <h1>Bonjour {utilisateur.prenom}</h1>
+                <p>Votre demande de certificat de nationalité, de l’envoi du dossier au téléchargement.</p>
+            </div>
             <div className="rail-wrap">
                 <div className="rail">
                     {ETAPES_RAIL.map((label, i) => (
@@ -524,7 +548,7 @@ export default function EspaceCitoyen() {
                             />
                         )}
                         {demande && statut === 'EN_ATTENTE_PAIEMENT' && (
-                            <VuePaiement demande={demande} onPayer={() => setPaiementOuvert(true)} />
+                            <VuePaiement demande={demande} onPayer={() => setPaiementOuvert(true)} montant={montantAffiche} />
                         )}
                         {demande && (statut === 'EN_TRAITEMENT' || statut === 'VALIDEE' || statut === 'REJETEE') && (
                             <VueSuivi demande={demande} onNouvelle={nouvelle} />
@@ -547,6 +571,7 @@ export default function EspaceCitoyen() {
                     paiements={demande.paiements}
                     onPayer={payer}
                     onFermer={() => setPaiementOuvert(false)}
+                    montant={montantAffiche}
                 />
             )}
             {toast && <div className="toast">{toast}</div>}

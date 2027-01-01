@@ -70,8 +70,7 @@ export type Demande = {
     motifRejet: { libelle: string } | null;
     pieces: { type: TypePiece; nomFichier: string; taille: number }[];
     paiements: PaiementVue[];
-    document: { identifiantPublic: string; hashSigne: string | null } | null;
-};
+    document: { identifiantPublic: string; hashSigne: string | null; statut: 'PROJET_GENERE' | 'SIGNE_ENREGISTRE' | 'REVOQUE' } | null;};
 
 // Remplit le formulaire à partir de ce que le serveur a enregistré
 export function versFormulaire(d: Demande): Formulaire {
@@ -177,6 +176,7 @@ export function exemple(statut: StatutDemande): Demande {
                 document: {
                     identifiantPublic: 'k7Hq2mXv9RtP',
                     hashSigne: '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+                    statut: 'SIGNE_ENREGISTRE'
                 },
             };
         default:
