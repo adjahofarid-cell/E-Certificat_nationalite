@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { api } from '@/lib/api';
@@ -26,6 +26,15 @@ type Resultat =
     | { resultat: 'VALIDE' | 'REVOQUE'; certificat: Certificat };
 
 export default function Verification() {
+    return (
+        <Suspense fallback={<p>Chargement…</p>}>
+            <VerificationService/>
+        </Suspense>
+    );
+}
+
+
+function VerificationService() {
     const { identifiant } = useParams<{ identifiant: string }>();
     const [res, setRes] = useState<Resultat | null>(null);
     const [erreur, setErreur] = useState('');

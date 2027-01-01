@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api, enregistrerFichier, telecharger, Utilisateur } from '@/lib/api';
@@ -22,6 +22,14 @@ function Info({ l, v }: { l: string; v: string }) {
 }
 
 export default function DetailDemandePage() {
+    return (
+        <Suspense fallback={<p>Chargement…</p>}>
+            <DetailDemande_ />
+        </Suspense>
+    );
+}
+
+function DetailDemande_() {
     const { id } = useParams<{ id: string }>();
     const router = useRouter();
     const [utilisateur, setUtilisateur] = useState<Utilisateur | null>(null);
