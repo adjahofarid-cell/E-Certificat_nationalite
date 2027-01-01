@@ -26,7 +26,7 @@ export class DocumentsService {
     }
 
     private async produirePdf(donnees: DonneesCertificat): Promise<Buffer> {
-        const navigateur = await puppeteer.launch({ headless: true });
+        const navigateur = await puppeteer.launch({ headless: true, args: ['--no-sandbox'], });
         try {
             const page = await navigateur.newPage();
             await page.setJavaScriptEnabled(false);
